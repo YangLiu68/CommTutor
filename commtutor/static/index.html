@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CommTutor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<style>
+:root { --bg:#f6f7f9; --panel:#fff; --ink:#1d2330; --muted:#5d6675; --line:#dde1e7; --accent:#2457c5;
+        --accent-soft:#e8eefb; --ok:#1d7a46; --warn:#9a5b00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#14171c; --panel:#1c2027;
+  --ink:#e6e9ee; --muted:#9aa3b2; --line:#2c323c; --accent:#7ea2f0; --accent-soft:#232c3e; --ok:#5ec48a; --warn:#e0a84a; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Segoe UI", "PingFang SC", sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+header h1 { font-size:18px; margin:0 12px 0 0; }
+header .sub { color:var(--muted); font-size:13px; flex:1; min-width:200px; }
+label { font-size:13px; color:var(--muted); }
+input, select, textarea, button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+button { cursor:pointer; background:var(--accent); color:#fff; border-color:var(--accent); }
+button.ghost { background:transparent; color:var(--accent); }
+button:disabled { opacity:.6; cursor:wait; }
+main { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; padding:16px; max-width:1200px; margin:0 auto; }
+@media (max-width: 860px) { main { grid-template-columns:1fr; } }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; }
+#log { display:flex; flex-direction:column; gap:12px; min-height:200px; }
+.msg.you { align-self:flex-end; background:var(--accent-soft); border-radius:8px; padding:8px 12px; max-width:85%; }
+.msg.bot { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+.path { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px; color:var(--muted); margin-bottom:8px; }
+.chip { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 9px; font-size:12px; color:var(--ink); }
+.chip.ask { border-color:var(--accent); color:var(--accent); }
+.cite { color:var(--accent); cursor:pointer; font-size:12px; font-weight:600; }
+.meta { margin-top:8px; font-size:12px; color:var(--muted); }
+.meta .fixed { color:var(--warn); }
+details { margin-top:8px; font-size:13px; }
+details pre { white-space:pre-wrap; font:12px/1.5 ui-monospace, Menlo, monospace; background:var(--bg); padding:8px; border-radius:6px; max-height:220px; overflow:auto; }
+#ask { display:flex; gap:8px; margin-top:12px; }
+#q { flex:1; min-width:0; }
+.opts { display:flex; flex-wrap:wrap; gap:12px; margin-top:8px; align-items:center; }
+h2 { font-size:15px; margin:0 0 8px; }
+.row { display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:3px 0; border-bottom:1px solid var(--line); }
+.bar { height:6px; background:var(--line); border-radius:3px; width:70px; align-self:center; overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--ok); }
+.side { display:flex; flex-direction:column; gap:16px; }
+#quizq { margin:8px 0; font-size:14px; }
+#quizbox textarea { width:100%; min-height:60px; }
+.fb.ok { color:var(--ok); } .fb.no { color:var(--warn); }
+.empty { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CommTutor</h1>
+  <div class="sub">A tutor for wireless communication and physical-layer security. Answers come from course notes and a research report, on a local model.</div>
+  <label>Learner <input id="learner" value="yang" size="8"></label>
+  <label>Level <select id="level"><option>beginner</option><option>intermediate</option></select></label>
+</header>
+<main>
+  <section>
+    <div id="log" class="card"><div class="empty">Ask anything, for example "What is the secrecy rate?" or "为什么要校准奖励的权重？"</div></div>
+    <form id="ask" autocomplete="off">
+      <input id="q" placeholder="Your question (English or Chinese)">
+      <button id="send">Ask</button>
+    </form>
+    <div class="opts">
+      <label>Retrieval <select id="retrieval"><option value="graph">graph (learning path)</option><option value="plain">plain</option><option value="none">none</option></select></label>
+      <label><input type="checkbox" id="reflect" checked> self-check</label>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card"><h2>Your learning</h2><div id="me" class="empty">No questions yet.</div></div>
+    <div class="card"><h2>What the tutor remembers</h2><div id="mem" class="empty">Nothing yet.</div>
+      <div style="margin-top:8px"><button id="endbtn" class="ghost" type="button" title="Review this session for misunderstandings and start a new one">End session</button></div></div>
+    <div class="card" id="quizbox"><h2>Quiz</h2>
+      <select id="concept" style="width:100%"></select>
+      <div style="margin-top:8px"><button id="quizbtn" class="ghost" type="button">Quiz me</button></div>
+      <div id="quizq"></div>
+      <div id="quizans" hidden><textarea id="reply" placeholder="Your answer"></textarea>
+        <button id="gradebtn" type="button">Check</button></div>
+      <div id="fb" class="fb"></div>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+let titles = {}, quiz = null;
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fmt(text, sources) {
+  let h = esc(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  return h.replace(/\[S(\d+)\]/g, (m, n) => {
+    const s = sources[n - 1];
+    return s ? `<span class="cite" title="${esc(s.label)}">[S${n}]</span>` : m;
+  });
+}
+function math(el) { if (window.renderMathInElement) renderMathInElement(el, {delimiters:[
+  {left:'$$', right:'$$', display:true}, {left:'$', right:'$', display:false}], throwOnError:false}); }
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+async function loadMe() {
+  const d = await api('/api/learner?name=' + encodeURIComponent($('#learner').value));
+  $('#level').value = d.level;
+  const rows = Object.entries(d.concepts).sort((a, b) => b[1].seen - a[1].seen);
+  $('#me').className = rows.length ? '' : 'empty';
+  $('#me').innerHTML = rows.length ? rows.map(([k, v]) =>
+    `<div class="row"><span>${esc(titles[k] || k)} <span class="empty">×${v.seen}</span></span>
+     <span class="bar" title="quiz mastery ${Math.round(v.mastery*100)}%"><i style="width:${v.mastery*100}%"></i></span></div>`).join('')
+    : 'No questions yet.';
+  const m = d.misconceptions || [];
+  $('#mem').className = (m.length || d.summary) ? '' : 'empty';
+  $('#mem').innerHTML = (m.length || d.summary) ?
+    m.map(x => `<div class="row"><span>${esc(x.text)}</span></div>`).join('') +
+    (d.summary ? `<p class="empty" style="margin:6px 0 0">${esc(d.summary)}</p>` : '') : 'Nothing yet.';
+}
+async function init() {
+  const g = await api('/api/graph');
+  g.nodes.sort((a, b) => a.depth - b.depth || a.title.localeCompare(b.title));
+  for (const n of g.nodes) { titles[n.id] = n.title; $('#concept').add(new Option(n.title, n.id)); }
+  const u = new URLSearchParams(location.search);          // ?learner=...&q=... opens a learner and asks at once
+  if (u.get('learner')) $('#learner').value = u.get('learner');
+  await loadMe();
+  if (u.get('q')) { $('#q').value = u.get('q'); $('#ask').requestSubmit(); }
+}
+$('#ask').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('#q').value.trim(); if (!q) return;
+  if ($('#log .empty')) $('#log').innerHTML = '';
+  $('#log').insertAdjacentHTML('beforeend', `<div class="msg you">${esc(q)}</div>`);
+  const box = document.createElement('div'); box.className = 'msg bot'; box.textContent = 'Thinking…';
+  $('#log').append(box); $('#q').value = ''; $('#send').disabled = true;
+  try {
+    const r = await api('/api/ask', {question:q, learner:$('#learner').value, level:$('#level').value,
+                                     retrieval:$('#retrieval').value, reflect:$('#reflect').checked});
+    const path = (r.path.length || r.seeds.length) ? `<div class="path">${r.path.length ? 'Learning path:' : 'Topic:'}
+      ${r.path.map(p => `<span class="chip">${esc(titles[p] || p)}</span> →`).join(' ')}
+      ${r.seeds.map(s => `<span class="chip ask">${esc(titles[s] || s)}</span>`).join(' ')}</div>` : '';
+    const src = r.sources.length ? `<details><summary>Sources (${r.sources.length})</summary>${r.sources.map(s =>
+      `<p><b>[${s.tag}]</b> ${esc(s.label)}</p><pre>${esc(s.text)}</pre>`).join('')}</details>` : '';
+    const fixed = r.issues.length ? ` · <span class="fixed">self-check revised ${r.issues.length} issue(s)</span>` :
+      (r.review ? ' · self-check passed' : '');
+    const mem = (r.memories && r.memories.length) ? `<div class="path">Remembered:
+      ${r.memories.map(m => `<span class="chip" title="${esc(m.text)}">${esc(m.kind)}, ${m.days_ago < 1 ? 'today' : m.days_ago + ' d ago'}</span>`).join(' ')}</div>` : '';
+    box.innerHTML = path + mem + `<div>${fmt(r.answer, r.sources)}</div>` + src +
+      `<div class="meta">${r.wall_s} s · ${r.llm_calls} model calls${fixed}</div>`;
+    math(box); loadMe();
+  } catch (err) { box.textContent = 'Error: ' + err.message; }
+  $('#send').disabled = false;
+};
+$('#quizbtn').onclick = async () => {
+  $('#quizbtn').disabled = true; $('#fb').textContent = ''; $('#quizq').textContent = 'Writing a question…';
+  try { quiz = await api('/api/quiz', {concept:$('#concept').value});
+        $('#quizq').textContent = quiz.question; $('#quizans').hidden = false; $('#reply').value = ''; math($('#quizq')); }
+  catch (err) { $('#quizq').textContent = 'Error: ' + err.message; }
+  $('#quizbtn').disabled = false;
+};
+$('#gradebtn').onclick = async () => {
+  if (!quiz) return; $('#gradebtn').disabled = true;
+  try { const r = await api('/api/grade', {...quiz, reply:$('#reply').value, learner:$('#learner').value});
+        $('#fb').className = 'fb ' + (r.correct ? 'ok' : 'no');
+        $('#fb').textContent = (r.correct ? 'Correct. ' : 'Not quite. ') + r.feedback; loadMe(); }
+  catch (err) { $('#fb').textContent = 'Error: ' + err.message; }
+  $('#gradebtn').disabled = false;
+};
+$('#endbtn').onclick = async () => {
+  $('#endbtn').disabled = true;
+  try { await api('/api/end_session', {learner:$('#learner').value}); loadMe();
+        $('#log').innerHTML = '<div class="empty">New session. The tutor keeps what it learned about you.</div>'; }
+  catch (err) { alert('Error: ' + err.message); }
+  $('#endbtn').disabled = false;
+};
+$('#learner').onchange = loadMe;
+init();
+</script>
+</body>
+</html>
